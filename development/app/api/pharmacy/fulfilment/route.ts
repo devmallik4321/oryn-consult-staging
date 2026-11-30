@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic';
+
 import { NextRequest, NextResponse } from 'next/server';
 import { createFulfilmentRequest, updateFulfilmentStatus } from '@/lib/services/pharmacyWorkflow';
 import { prisma } from '@/lib/prisma';

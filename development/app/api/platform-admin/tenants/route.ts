@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic';
+
 import { NextRequest, NextResponse } from 'next/server';
 import { provisionTenant, resolveTenantByHostname, VERTICAL_REGISTRY } from '@/lib/services/verticalPlatform';
 import { prisma } from '@/lib/prisma';

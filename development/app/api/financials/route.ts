@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic';
+
 import { NextRequest, NextResponse } from 'next/server';
 import { postLedgerTransaction, createProviderPayout } from '@/lib/services/financialLedger';
 import { prisma } from '@/lib/prisma';

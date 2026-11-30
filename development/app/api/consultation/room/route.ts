@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic';
+
 import { NextRequest, NextResponse } from 'next/server';
 import { joinConsultation, updateSessionLifecycle } from '@/lib/services/consultation';
 import { Role, SessionState } from '@prisma/client';

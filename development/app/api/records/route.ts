@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic';
+
 import { NextRequest, NextResponse } from 'next/server';
 import { releaseMedicalRecordToPatient, getPatientMedicalRecord } from '@/lib/services/medicalRecords';
 

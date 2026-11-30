@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic';
+
 import { NextRequest, NextResponse } from 'next/server';
 import { checkTenantEntitlement } from '@/lib/services/entitlementEngine';
 import { prisma } from '@/lib/prisma';
