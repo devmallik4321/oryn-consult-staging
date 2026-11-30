@@ -130,6 +130,20 @@ export async function createTemporarySlotHold(
   const expiresAt = new Date(now.getTime() + 10 * 60 * 1000); // 10 minutes expiry
 
   try {
+    // Validate tenant ownership of provider and service
+    const [provider, service] = await Promise.all([
+      prisma.providerProfile.findFirst({
+        where: { id: providerId, tenantId }
+      }),
+      prisma.serviceOffering.findFirst({
+        where: { id: serviceId, tenantId }
+      })
+    ]);
+
+    if (!provider || !service) {
+      return { success: false, error: 'Provider or service not found within specified tenant' };
+    }
+
     return await prisma.$transaction(async (tx) => {
       // 1. Check existing confirmed bookings overlap
       const existingBooking = await tx.booking.findFirst({

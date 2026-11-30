@@ -24,7 +24,8 @@ export async function POST(request: NextRequest) {
     );
 
     if (!result.success) {
-      return NextResponse.json({ error: result.error }, { status: 409 });
+      const status = result.error?.includes('not found') ? 404 : 409;
+      return NextResponse.json({ error: result.error }, { status });
     }
 
     return NextResponse.json(result, { status: 201 });
