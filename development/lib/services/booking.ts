@@ -84,6 +84,9 @@ export async function completeBookingAndPayment(input: CompleteBookingInput) {
     return {
       success: true,
       isIdempotentReplay: true,
+      bookingId: existingBooking.id,
+      meetingRoomUrl: existingBooking.meetingRoomUrl,
+      paymentRef: existingBooking.payment?.providerRef,
       booking: existingBooking
     };
   }
