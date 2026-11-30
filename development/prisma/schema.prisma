@@ -1,0 +1,639 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// -------------------------------------------------------------
+// UNIVERSAL MULTI-TENANT ENGINE & VERTICALS
+// -------------------------------------------------------------
+
+enum Role {
+  SUPER_ADMIN
+  TENANT_ADMIN
+  PROVIDER
+  CUSTOMER
+  ASSISTANT
+  PHARMACY_STAFF
+}
+
+enum TenantStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  CLOSED
+}
+
+enum BusinessVertical {
+  HEALTHCARE
+  LEGAL
+  CONSULTING
+  EDUCATION
+  CUSTOM
+}
+
+enum SubscriptionStatus {
+  PENDING
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+  EXPIRED
+  SUSPENDED
+}
+
+enum BookingStatus {
+  DRAFT
+  PENDING_PAYMENT
+  HOLD
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum SessionState {
+  SCHEDULED
+  WAITING
+  IN_PROGRESS
+  PROVIDER_REVIEW
+  COMPLETED
+  CANCELLED
+  INTERRUPTED
+}
+
+enum PaymentStatus {
+  PENDING
+  AUTHORIZED
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum ServiceFormat {
+  VIDEO
+  AUDIO
+  IN_PERSON
+  ASYNC_CHAT
+}
+
+enum FulfilmentStatus {
+  SUBMITTED
+  ACCEPTED
+  PROCESSING
+  READY_FOR_COLLECTION
+  DISPATCHED
+  DELIVERED
+  REJECTED
+  CANCELLED
+}
+
+enum EarningState {
+  AVAILABLE
+  RESERVED_FOR_PAYOUT
+  PAID
+  RELEASED_AFTER_FAILURE
+  ADJUSTED
+}
+
+enum PayoutStatus {
+  PENDING
+  APPROVED
+  PROCESSING
+  PAID
+  FAILED
+  CANCELLED
+}
+
+model Tenant {
+  id           String           @id @default(uuid())
+  slug         String           @unique
+  name         String
+  category     String           @default("HEALTHCARE")
+  vertical     BusinessVertical @default(HEALTHCARE)
+  status       TenantStatus     @default(ACTIVE)
+  logoUrl      String?
+  primaryColor String           @default("#1E3A8A")
+  domain       String?          @unique
+  customDomain String?          @unique
+  country      String           @default("AE")
+  defaultTz    String           @default("Asia/Dubai")
+  currency     String           @default("AED")
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  users                 User[]
+  providerProfiles      ProviderProfile[]
+  serviceOfferings      ServiceOffering[]
+  bookings              Booking[]
+  auditLogs             AuditLog[]
+  slotHolds             SlotHold[]
+  consultationSessions  ConsultationSession[]
+  consultationMessages  ConsultationMessage[]
+  consultationDocuments ConsultationDocument[]
+  prescriptions         Prescription[]
+  pharmacies            Pharmacy[]
+  pharmacyFulfilments   PharmacyFulfilment[]
+  ledgerTransactions    LedgerTransaction[]
+  providerEarnings      ProviderEarning[]
+  providerPayouts       ProviderPayout[]
+  commissionConfig      CommissionConfiguration?
+  branding              TenantBranding?
+  subscription          TenantSubscription?
+  domainMappings        DomainMapping[]
+
+  @@index([slug])
+  @@index([vertical, status])
+}
+
+model TenantBranding {
+  id                 String   @id @default(uuid())
+  tenantId           String   @unique
+  businessName       String
+  tagline            String?
+  logoUrl            String?
+  faviconUrl         String?
+  primaryColor       String   @default("#1E3A8A")
+  secondaryColor     String   @default("#0D9488")
+  accentColor        String   @default("#F59E0B")
+  themeConfiguration String?
+  updatedAt          DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
+model DomainMapping {
+  id               String   @id @default(uuid())
+  tenantId         String
+  hostname         String   @unique
+  isPrimary        Boolean  @default(false)
+  isVerified       Boolean  @default(false)
+  verificationCode String   @default(uuid())
+  sslStatus        String   @default("PENDING")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+}
+
+model SaaSPlan {
+  id                  String   @id @default(uuid())
+  code                String   @unique // STARTER, PROFESSIONAL, BUSINESS, ENTERPRISE
+  name                String
+  description         String
+  monthlyPrice        Float
+  annualPrice         Float
+  currency            String   @default("AED")
+  maxProviders        Int      @default(1)
+  maxBookingsPerMonth Int      @default(50)
+  storageAllowanceMb  Int      @default(500)
+  allowWhiteLabel     Boolean  @default(false)
+  allowCustomDomain   Boolean  @default(false)
+  featuresJson        String
+  isActive            Boolean  @default(true)
+  createdAt           DateTime @default(now())
+
+  subscriptions TenantSubscription[]
+}
+
+model TenantSubscription {
+  id                 String             @id @default(uuid())
+  tenantId           String             @unique
+  planId             String
+  status             SubscriptionStatus @default(ACTIVE)
+  billingCycle       String             @default("MONTHLY") // MONTHLY, ANNUAL
+  currentPeriodStart DateTime           @default(now())
+  currentPeriodEnd   DateTime
+  cancelAtPeriodEnd  Boolean            @default(false)
+  stripeCustomerId   String?
+  stripeSubId        String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  tenant Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plan   SaaSPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+}
+
+model User {
+  id        String   @id @default(uuid())
+  tenantId  String
+  email     String
+  name      String
+  role      Role     @default(CUSTOMER)
+  phone     String?
+  avatarUrl String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant                Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  providerProfile       ProviderProfile?
+  customerBookings      Booking[]              @relation("CustomerBookings")
+  auditActions          AuditLog[]             @relation("ActorAuditLogs")
+  sentMessages          ConsultationMessage[]  @relation("SenderMessages")
+  uploadedDocuments     ConsultationDocument[] @relation("UploadedDocuments")
+
+  @@unique([tenantId, email])
+  @@index([tenantId, role])
+}
+
+model ProviderProfile {
+  id              String   @id @default(uuid())
+  tenantId        String
+  userId          String   @unique
+  title           String
+  specialization  String
+  licenseNumber   String
+  bio             String
+  experienceYears Int      @default(5)
+  rating          Float    @default(4.9)
+  reviewCount     Int      @default(0)
+  isAvailable     Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  tenant               Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  serviceOfferings     ServiceOffering[]
+  bookings             Booking[]             @relation("ProviderBookings")
+  availabilityRules    AvailabilityRule[]
+  slotHolds            SlotHold[]
+  consultationSessions ConsultationSession[]
+  prescriptions        Prescription[]
+  earnings             ProviderEarning[]
+  payouts              ProviderPayout[]
+
+  @@index([tenantId, specialization])
+}
+
+model ServiceOffering {
+  id              String        @id @default(uuid())
+  tenantId        String
+  providerId      String
+  name            String
+  description     String
+  durationMin     Int           @default(30)
+  price           Float
+  currency        String        @default("AED")
+  format          ServiceFormat @default(VIDEO)
+  bufferBeforeMin Int           @default(5)
+  bufferAfterMin  Int           @default(10)
+  isActive        Boolean       @default(true)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  tenant    Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  provider  ProviderProfile @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  bookings  Booking[]
+  slotHolds SlotHold[]
+
+  @@index([tenantId, providerId])
+}
+
+model AvailabilityRule {
+  id         String   @id @default(uuid())
+  providerId String
+  dayOfWeek  Int
+  startTime  String
+  endTime    String
+  timezone   String   @default("UTC")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  provider ProviderProfile @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@index([providerId, dayOfWeek])
+}
+
+model SlotHold {
+  id         String   @id @default(uuid())
+  tenantId   String
+  providerId String
+  serviceId  String
+  slotStart  DateTime
+  slotEnd    DateTime
+  holdToken  String   @unique
+  expiresAt  DateTime
+  isReleased Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  provider ProviderProfile @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  service  ServiceOffering @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@index([providerId, slotStart, slotEnd])
+  @@index([expiresAt, isReleased])
+}
+
+model Booking {
+  id             String        @id @default(uuid())
+  tenantId       String
+  customerId     String
+  providerId     String
+  serviceId      String
+  scheduledAt    DateTime
+  endAt          DateTime
+  status         BookingStatus @default(PENDING_PAYMENT)
+  patientNotes   String?
+  meetingRoomUrl String?
+  idempotencyKey String?       @unique
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  tenant              Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer            User                 @relation("CustomerBookings", fields: [customerId], references: [id], onDelete: Cascade)
+  provider            ProviderProfile      @relation("ProviderBookings", fields: [providerId], references: [id], onDelete: Cascade)
+  service             ServiceOffering      @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  payment             Payment?
+  clinicalEncounter   ClinicalEncounter?
+  consultationSession ConsultationSession?
+  consultationReport  ConsultationReport?
+  ledgerTransaction   LedgerTransaction?
+  providerEarning     ProviderEarning?
+
+  @@index([tenantId, scheduledAt])
+  @@index([providerId, scheduledAt])
+  @@index([customerId, scheduledAt])
+}
+
+model Payment {
+  id             String        @id @default(uuid())
+  bookingId      String        @unique
+  amount         Float
+  currency       String        @default("AED")
+  status         PaymentStatus @default(PENDING)
+  providerRef    String?
+  gatewayName    String        @default("MOCK_PAYMENT")
+  idempotencyKey String?       @unique
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}
+
+// -------------------------------------------------------------
+// CONSULTATION & REAL-TIME INTERACTION MODELS
+// -------------------------------------------------------------
+
+model ConsultationSession {
+  id              String       @id @default(uuid())
+  bookingId       String       @unique
+  tenantId        String
+  providerId      String
+  roomName        String       @unique
+  tokenSecret     String
+  sessionState    SessionState @default(SCHEDULED)
+  startedAt       DateTime?
+  endedAt         DateTime?
+  durationSeconds Int?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  booking   Booking                @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  tenant    Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  provider  ProviderProfile        @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  messages  ConsultationMessage[]
+  documents ConsultationDocument[]
+
+  @@index([tenantId, sessionState])
+  @@index([roomName])
+}
+
+model ConsultationMessage {
+  id             String   @id @default(uuid())
+  sessionId      String
+  tenantId       String
+  senderId       String
+  senderRole     Role
+  content        String
+  attachmentUrl  String?
+  createdAt      DateTime @default(now())
+
+  session ConsultationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  tenant  Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sender  User                @relation("SenderMessages", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+  @@index([tenantId])
+}
+
+model ConsultationDocument {
+  id                   String   @id @default(uuid())
+  sessionId            String
+  tenantId             String
+  uploadedById         String
+  fileName             String
+  fileSize             Int
+  mimeType             String
+  storagePath          String
+  isSharedWithProvider Boolean  @default(true)
+  createdAt            DateTime @default(now())
+
+  session    ConsultationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  tenant     Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  uploadedBy User                @relation("UploadedDocuments", fields: [uploadedById], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+  @@index([tenantId])
+}
+
+// -------------------------------------------------------------
+// HEALTHCARE CLINICAL WORKSPACE, REPORTS & PRESCRIPTIONS
+// -------------------------------------------------------------
+
+model ClinicalEncounter {
+  id                  String    @id @default(uuid())
+  bookingId           String    @unique
+  soapSubjective      String    @default("")
+  soapObjective       String    @default("")
+  soapAssessment      String    @default("")
+  soapPlan            String    @default("")
+  soapNotes           String    @default("")
+  diagnosisCode       String?
+  doctorNotes         String?
+  isFinalized         Boolean   @default(false)
+  isReleasedToPatient Boolean   @default(false)
+  releasedAt          DateTime?
+  version             Int       @default(1)
+  signedAt            DateTime?
+  signedBy            String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}
+
+model ConsultationReport {
+  id           String   @id @default(uuid())
+  bookingId    String   @unique
+  reportNumber String   @unique
+  pdfPath      String
+  releasedBy   String
+  releasedAt   DateTime @default(now())
+  summaryJson  String
+  createdAt    DateTime @default(now())
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}
+
+model Prescription {
+  id          String    @id @default(uuid())
+  tenantId    String
+  providerId  String
+  bookingId   String
+  patientName String
+  medications String
+  notes       String?
+  isDraft     Boolean   @default(true)
+  isSigned    Boolean   @default(false)
+  signedAt    DateTime?
+  signedBy    String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  tenant      Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  provider    ProviderProfile      @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  fulfilments PharmacyFulfilment[]
+
+  @@index([tenantId, bookingId])
+  @@index([providerId, isSigned])
+}
+
+model Pharmacy {
+  id          String   @id @default(uuid())
+  tenantId    String
+  name        String
+  licenseNo   String
+  address     String
+  phone       String
+  email       String
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant      Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  fulfilments PharmacyFulfilment[]
+
+  @@index([tenantId, isActive])
+}
+
+model PharmacyFulfilment {
+  id             String           @id @default(uuid())
+  tenantId       String
+  prescriptionId String
+  pharmacyId     String
+  status         FulfilmentStatus @default(SUBMITTED)
+  patientAddress String
+  patientPhone   String
+  notes          String?
+  statusHistory  String
+  dispensedAt    DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  prescription Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  pharmacy     Pharmacy     @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status])
+  @@index([prescriptionId])
+}
+
+// -------------------------------------------------------------
+// TENANT FINANCIAL LEDGER, COMMISSIONS & PAYOUTS
+// -------------------------------------------------------------
+
+model CommissionConfiguration {
+  id                 String   @id @default(uuid())
+  tenantId           String   @unique
+  platformRatePct    Float    @default(15.0)
+  processingFeeFixed Float    @default(5.0)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
+model LedgerTransaction {
+  id             String   @id @default(uuid())
+  tenantId       String
+  bookingId      String   @unique
+  grossAmount    Float
+  platformFee    Float
+  processingFee  Float
+  providerNet    Float
+  currency       String   @default("AED")
+  idempotencyKey String   @unique
+  calculationLog String
+  createdAt      DateTime @default(now())
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
+}
+
+model ProviderEarning {
+  id             String       @id @default(uuid())
+  tenantId       String
+  providerId     String
+  bookingId      String       @unique
+  amount         Float
+  currency       String       @default("AED")
+  earningState   EarningState @default(AVAILABLE)
+  isPaidOut      Boolean      @default(false)
+  payoutId       String?
+  createdAt      DateTime     @default(now())
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  provider ProviderProfile @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  booking  Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  payout   ProviderPayout? @relation(fields: [payoutId], references: [id])
+
+  @@index([providerId, earningState])
+  @@index([tenantId])
+}
+
+model ProviderPayout {
+  id             String       @id @default(uuid())
+  tenantId       String
+  providerId     String
+  referenceNo    String       @unique
+  amount         Float
+  currency       String       @default("AED")
+  status         PayoutStatus @default(PENDING)
+  approvedBy     String?
+  approvedAt     DateTime?
+  paidAt         DateTime?
+  idempotencyKey String       @unique
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  provider ProviderProfile   @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  earnings ProviderEarning[]
+
+  @@index([tenantId, providerId])
+  @@index([status])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  tenantId  String
+  actorId   String
+  action    String
+  entityId  String
+  ipAddress String?
+  metadata  String?
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  actor  User   @relation("ActorAuditLogs", fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
+}

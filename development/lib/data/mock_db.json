@@ -1,0 +1,147 @@
+{
+  "tenants": [
+    {
+      "id": "ten_apex_01",
+      "slug": "apex-clinic",
+      "name": "Apex Healthcare & Polyclinic",
+      "category": "HEALTHCARE",
+      "primaryColor": "#1E3A8A",
+      "domain": "apex.orynconsult.com",
+      "providers": [
+        {
+          "id": "prov_01",
+          "userId": "usr_doc_01",
+          "userName": "Dr. Elena Rostova",
+          "userEmail": "dr.rostova@apexhealth.demo",
+          "role": "PROVIDER",
+          "title": "Senior Consultant Cardiologist",
+          "specialization": "Cardiology",
+          "licenseNumber": "DHA-P-004812",
+          "bio": "Consultant Interventional Cardiologist with over 14 years of clinical experience across UAE and Europe. Specializes in preventive cardiology, hypertensive management, and rhythm disorders.",
+          "experienceYears": 14,
+          "rating": 4.96,
+          "reviewCount": 142,
+          "isAvailable": true,
+          "services": [
+            {
+              "id": "srv_01",
+              "name": "Cardiovascular Teleconsultation",
+              "description": "Comprehensive 30-minute virtual consultation, symptom review, ECG/Echo review, and medication titration.",
+              "durationMin": 30,
+              "price": 350,
+              "currency": "AED",
+              "format": "VIDEO"
+            },
+            {
+              "id": "srv_02",
+              "name": "Urgent Chest & Palpitation Triage",
+              "description": "Priority 15-minute clinical triage for acute palpitation assessment and immediate emergency advice.",
+              "durationMin": 15,
+              "price": 200,
+              "currency": "AED",
+              "format": "VIDEO"
+            }
+          ]
+        },
+        {
+          "id": "prov_02",
+          "userId": "usr_doc_02",
+          "userName": "Dr. Marcus Vance",
+          "userEmail": "dr.vance@apexhealth.demo",
+          "role": "PROVIDER",
+          "title": "Specialist Dermatologist",
+          "specialization": "Dermatology",
+          "licenseNumber": "DHA-P-007921",
+          "bio": "Double board-certified clinical and aesthetic dermatologist focusing on chronic eczema, adult acne, psoriasis, and pediatric skin lesions.",
+          "experienceYears": 11,
+          "rating": 4.88,
+          "reviewCount": 98,
+          "isAvailable": true,
+          "services": [
+            {
+              "id": "srv_03",
+              "name": "Clinical Teledermatology Exam",
+              "description": "High-resolution digital examination of skin conditions, rash diagnosis, and digital prescription issuance.",
+              "durationMin": 25,
+              "price": 280,
+              "currency": "AED",
+              "format": "VIDEO"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ten_oasis_02",
+      "slug": "oasis-wellness",
+      "name": "Oasis Telehealth & Family Medical",
+      "category": "HEALTHCARE",
+      "primaryColor": "#0D9488",
+      "domain": "oasis.orynconsult.com",
+      "providers": [
+        {
+          "id": "prov_03",
+          "userId": "usr_doc_03",
+          "userName": "Dr. Sarah Al-Mansoori",
+          "userEmail": "dr.sarah@oasis.demo",
+          "role": "PROVIDER",
+          "title": "Lead Family Medicine Physician",
+          "specialization": "Family Medicine",
+          "licenseNumber": "DOH-P-011245",
+          "bio": "Dedicated family physician treating acute viral infections, metabolic health, preventative wellness screens, and pediatric care for families.",
+          "experienceYears": 9,
+          "rating": 4.92,
+          "reviewCount": 215,
+          "isAvailable": true,
+          "services": [
+            {
+              "id": "srv_04",
+              "name": "Family Health Consultation",
+              "description": "Holistic primary care consultation for children and adults, preventive wellness plans, and lab test ordering.",
+              "durationMin": 30,
+              "price": 220,
+              "currency": "AED",
+              "format": "VIDEO"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "sampleBookings": [
+    {
+      "id": "bk_001",
+      "tenantId": "ten_apex_01",
+      "customerId": "usr_pat_01",
+      "customerName": "Amina Khalil",
+      "customerEmail": "amina.k@demo.patient",
+      "providerId": "prov_01",
+      "serviceId": "srv_01",
+      "scheduledAt": "2026-12-02T10:00:00Z",
+      "endAt": "2026-12-02T10:30:00Z",
+      "status": "CONFIRMED",
+      "paymentStatus": "PAID",
+      "amount": 350,
+      "currency": "AED",
+      "meetingRoomUrl": "https://meet.orynconsult.com/room/oryn-apex-bk001",
+      "patientNotes": "Follow-up on blood pressure readings after switching to Lisinopril 10mg."
+    },
+    {
+      "id": "bk_002",
+      "tenantId": "ten_apex_01",
+      "customerId": "usr_pat_02",
+      "customerName": "David Miller",
+      "customerEmail": "david.m@demo.patient",
+      "providerId": "prov_02",
+      "serviceId": "srv_03",
+      "scheduledAt": "2026-12-03T14:30:00Z",
+      "endAt": "2026-12-03T14:55:00Z",
+      "status": "CONFIRMED",
+      "paymentStatus": "PAID",
+      "amount": 280,
+      "currency": "AED",
+      "meetingRoomUrl": "https://meet.orynconsult.com/room/oryn-apex-bk002",
+      "patientNotes": "Contact dermatitis flair on hands over past 3 weeks."
+    }
+  ]
+}
